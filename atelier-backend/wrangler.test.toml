@@ -1,0 +1,12 @@
+name = "verwondering-atelier-test"
+main = "worker-test.mjs"
+compatibility_date = "2026-12-01"
+workers_dev = true
+[observability]
+enabled = false
+[triggers]
+crons = ["*/5 * * * *"]
+[[r2_buckets]]
+binding = "TEST_BUCKET"
+bucket_name = "verwondering-atelier-test"
+# Stel TEST_TOKEN uitsluitend als Cloudflare-secret in. Nooit in GitHub.
