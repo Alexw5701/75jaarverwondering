@@ -1,0 +1,418 @@
+// Proefversie 0.11 – gesloten atelier; veilige diagnose van Turnstile zonder opslag.
+function json(value, status = 200) {
+  return new Response(JSON.stringify(value), {
+    status,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY",
+      "Referrer-Policy": "no-referrer"
+    }
+  });
+}
+
+async function authorized(request, token) {
+  if (typeof token !== "string" || token.length < 32) return false;
+  const header = request.headers.get("Authorization");
+  if (!header || !header.startsWith("Bearer ") || header.length > 1024) return false;
+  const encoder = new TextEncoder();
+  const a = new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(header.slice(7))));
+  const b = new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(token)));
+  let difference = 0;
+  for (let i = 0; i < a.length; i++) difference |= a[i] ^ b[i];
+  return difference === 0;
+}
+
+// Gereserveerde proeflocatie. Geen echte inzendingen of externe bestanden.
+const PROEF_KEY = "proef/worker-v02.json";
+const PROEF_DATA = JSON.stringify({
+  id: "PROEF-001",
+  round: 1,
+  synthetic: true,
+  story: "Fictieve test: een klein huisje met warme lichtjes in het bos."
+});
+
+const FOTO_KEY = "proef/worker-v04.json";
+const FOTO_DATA = JSON.stringify({...JSON.parse(PROEF_DATA), photo: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABACAIAAABqVuVZAAABu0lEQVR42u2ZsUoDQRCGL8P1+gh2gp34DkKw0lewETuxV9RafAJfQasQEHyEYBcQm9RW+gYWATlMNt7uzO7t3n3T5m5m95t/ZnYvo8+P1wpzm4AAQAACEIAABCAAAcjfjq7uAYSCdPLpvYiGpaCAdFJicQA1U1FKlYX1hOwU9HRxXbyCVpNgJaIlnRiMgiUveWonHx1JtpWVCSPR15e+ylwsrBhpekKdeUtePnDycDPEEmsvEI2UlJIXk2ABVea7565akmSuHeVb+oxKKXS60pFYZaPlM/odJmYkpWgnwI9JRqU4Ool1NGr537zXhJrcXibbjOuIpFlwUgXFTnVs/2Iun+bzaQohahQpN7cbYgVnNOld7E93eJs+2vrfH59mMebDrukdfoe1XTAf7TO+zRdh/5yDlJXSPF+4etDheNf1+sv03bcHGS4YBQ2vxPSTYdWDJI6HggqWz1o/kjgeCurdmD+7O1/7w2y+sIpxsLdTVdXx1pftmH/+3o6x2uaanXcx23iz+eI3ni8FSswmAfF81psFhtU92EPUdDLFAFRKiTWnMgqixACEAQhAAAIQgAAEIAABCANQuP0AYmap48Ck394AAAAASUVORK5CYII="});
+async function proef(method, bucket, key = PROEF_KEY, data = PROEF_DATA) {
+  try {
+    if (method === "POST") {
+      const object = await bucket.put(key, data, {
+        onlyIf: new Headers({ "If-None-Match": "*" }),
+        httpMetadata: { contentType: "application/json" }
+      });
+      if (!object) return json({ error: "Proefobject bestaat al; lees of wis het eerst" }, 409);
+      return json({ stored: true, id: "PROEF-001", synthetic: true }, 201);
+    }
+    if (method === "GET" || method === "DELETE") {
+      const object = await bucket.get(key);
+      if (!object) return json({ error: "Geen proefobject gevonden" }, 404);
+      if (object.size !== new TextEncoder().encode(data).length ||
+          await object.text() !== data) {
+        return json({ error: "Onverwachte inhoud; geen gegevens getoond of gewist" }, 409);
+      }
+      if (method === "GET") return json({ found: true, submission: JSON.parse(data) });
+      await bucket.delete(key);
+      const remaining = await bucket.head(key);
+      if (remaining) return json({ error: "Verwijdering niet bevestigd" }, 503);
+      return json({ deleted: true, remaining: 0 });
+    }
+    return json({ error: "Methode niet toegestaan" }, 405);
+  } catch {
+    return json({ error: "Opslagbewerking niet beschikbaar" }, 503);
+  }
+}
+
+// Afgeschermde browserproef: Cloudflare Access + expliciete beheerder en audience.
+async function browserAuthorized(ctx, env) {
+  if (!ctx?.access || !env.ACCESS_AUD || !env.ADMIN_EMAIL ||
+      ctx.access.aud !== env.ACCESS_AUD) return false;
+  try {
+    const identity = await ctx.access.getIdentity();
+    return typeof identity?.email === "string" &&
+      identity.email.toLowerCase() === env.ADMIN_EMAIL.trim().toLowerCase();
+  } catch { return false; }
+}
+
+// Alleen vaste, synthetische testobjecten; nooit vrije invoer of echte foto's.
+const TEST_ITEMS = [
+  {...JSON.parse(FOTO_DATA), title:"Het eerste bezoek"},
+  {id:"PROEF-002",round:1,synthetic:true,title:"Een sprookjesachtig huisje",story:"Fictieve test: een kronkelend pad naar een huisje met een rood dak."},
+  {id:"PROEF-003",round:1,synthetic:true,title:"Een dag met opa en oma",story:"Fictieve test: samen luisteren naar een verhaal over een betoverde tuin."}
+];
+const testKey = item => "proef/v05/" + item.id + ".json";
+const testData = (item,selected) => JSON.stringify({...item,selected});
+async function readTest(bucket,item) {
+  const obj=await bucket.get(testKey(item));
+  if(!obj)return null;
+  const a=testData(item,false), b=testData(item,true);
+  const enc=new TextEncoder();
+  if(obj.size!==enc.encode(a).length&&obj.size!==enc.encode(b).length)throw Error("unexpected");
+  const raw=await obj.text();
+  if(raw!==a&&raw!==b)throw Error("unexpected");
+  return {record:JSON.parse(raw),etag:obj.etag};
+}
+// Geen verhalen of foto's in het afsluitbewijs.
+const CLOSED_KEY="proef/status/ronde-01-v06.json";
+const CLOSED_DATA=JSON.stringify({round:1,synthetic:true,closed:true});
+async function roundClosed(bucket){
+  const obj=await bucket.get(CLOSED_KEY);
+  if(!obj)return false;
+  if(obj.size!==new TextEncoder().encode(CLOSED_DATA).length||await obj.text()!==CLOSED_DATA)throw Error("unexpected marker");
+  return true;
+}
+async function checkRoundKeys(bucket){
+  const page=await bucket.list({prefix:"proef/v05/",limit:100});
+  if(page.truncated||page.objects.some(o=>!TEST_ITEMS.some(i=>testKey(i)===o.key)))throw Error("unexpected round object");
+  return page.objects.length;
+}
+async function closeRound(bucket){
+  await checkRoundKeys(bucket);
+  // Eerst alle aanwezige objecten valideren; nooit onbekende inhoud wissen.
+  for(const item of TEST_ITEMS)await readTest(bucket,item);
+  if(!(await roundClosed(bucket))){
+    await bucket.put(CLOSED_KEY,CLOSED_DATA,{onlyIf:new Headers({"If-None-Match":"*"}),httpMetadata:{contentType:"application/json"}});
+  }
+  if(!(await roundClosed(bucket)))throw Error("close not confirmed");
+  for(const item of TEST_ITEMS){
+    if(await readTest(bucket,item))await bucket.delete(testKey(item));
+  }
+  for(const item of TEST_ITEMS){if(await bucket.head(testKey(item)))throw Error("object remains");}
+  if(await checkRoundKeys(bucket)!==0)throw Error("round not empty");
+  return json({closed:true,remaining:0});
+}
+async function testApi(bucket,path,method) {
+  try {
+    if(path==="/beheer/api/herinneringen/afsluiten"&&method==="POST")return await closeRound(bucket);
+    const closed=await roundClosed(bucket);
+    if(path==="/beheer/api/herinneringen"&&method==="GET"){
+      await checkRoundKeys(bucket);
+      const items=[];
+      for(const item of TEST_ITEMS){const found=await readTest(bucket,item);if(found)items.push(found.record);}
+      const page=await bucket.list({limit:1});
+      return json({items,closed,storageEmpty:page.objects.length===0&&!page.truncated});
+    }
+    if(closed)return json({error:"Proefronde is afgesloten"},409);
+    const match=/^\/beheer\/api\/herinneringen\/(PROEF-00[123])(?:\/(selecteer|deselecteer))?$/.exec(path);
+    if(!match)return json({error:"Niet gevonden"},404);
+    const item=TEST_ITEMS.find(x=>x.id===match[1]), key=testKey(item), action=match[2];
+    if(!action&&method==="POST"){
+      const created=await bucket.put(key,testData(item,false),{onlyIf:{etagDoesNotMatch:"*"},httpMetadata:{contentType:"application/json"}});
+      // Een tijdens afsluiten begonnen proefschrijfverzoek mag niets achterlaten.
+      if(created&&await roundClosed(bucket)){
+        if(await readTest(bucket,item))await bucket.delete(key);
+        if(await bucket.head(key))throw Error("object remains");
+        return json({error:"Proefronde is afgesloten"},409);
+      }
+      return created?json({stored:true},201):json({error:"Bestaat al"},409);
+    }
+    if((action&&method==="POST")||(!action&&method==="DELETE")){
+      const current=await readTest(bucket,item);
+      if(!current)return json({error:"Niet gevonden"},404);
+      if(action){
+        const changed=await bucket.put(key,testData(item,action==="selecteer"),{onlyIf:{etagMatches:current.etag},httpMetadata:{contentType:"application/json"}});
+        return changed?json({updated:true}):json({error:"Gelijktijdige wijziging; vernieuw"},409);
+      }
+      await bucket.delete(key);
+      if(await bucket.head(key))return json({error:"Verwijdering niet bevestigd"},503);
+      return json({deleted:true});
+    }
+    return json({error:"Methode niet toegestaan"},405);
+  } catch {return json({error:"Opslagbewerking niet beschikbaar of onverwachte inhoud"},503);}
+}
+
+// Afzonderlijke inzendproef, buiten de afgesloten ronde 1.
+const FORM_KEY="proef/v07/formulier.json";
+const FORM_RECORD={...JSON.parse(FOTO_DATA),id:"FORM-PROEF-001",round:0,title:"Een herinnering uit het proefformulier"};
+const FORM_DATA=JSON.stringify(FORM_RECORD);
+async function formProef(request,bucket,method){
+  if(method==="GET"||method==="DELETE")return proef(method,bucket,FORM_KEY,FORM_DATA);
+  if(method!=="POST")return json({error:"Methode niet toegestaan"},405);
+  const type=request.headers.get("Content-Type")||"";
+  if(!type.toLowerCase().startsWith("multipart/form-data;"))return json({error:"Ongeldig formulier"},415);
+  const reader=request.body?.getReader();
+  if(!reader)return json({error:"Leeg formulier"},400);
+  const chunks=[];let total=0;
+  try{
+    while(true){
+      const {done,value}=await reader.read();if(done)break;
+      total+=value.byteLength;
+      if(total>8192){await reader.cancel();return json({error:"Proefformulier te groot"},413);}
+      chunks.push(value);
+    }
+    const form=await new Response(new Blob(chunks),{headers:{"Content-Type":type}}).formData();
+    if([...form.keys()].sort().join(",")!=="photo,privacy,rights,story"||form.get("story")!==FORM_RECORD.story||form.get("rights")!=="yes"||form.get("privacy")!=="yes")
+      return json({error:"Alleen vaste fictieve proefgegevens toegestaan"},400);
+    const photo=form.get("photo"), expected=atob(FORM_RECORD.photo.split(",")[1]);
+    if(typeof photo==="string"||!photo||photo.type!=="image/png"||photo.size!==expected.length)
+      return json({error:"Alleen vaste PNG-testafbeelding toegestaan"},400);
+    const bytes=new Uint8Array(await photo.arrayBuffer());
+    for(let i=0;i<bytes.length;i++)if(bytes[i]!==expected.charCodeAt(i))return json({error:"Afwijkende testafbeelding"},400);
+    const stored=await bucket.put(FORM_KEY,JSON.stringify({...FORM_RECORD,story:form.get("story")}),{onlyIf:new Headers({"If-None-Match":"*"}),httpMetadata:{contentType:"application/json"}});
+    if(!stored)return json({error:"Proefinzending bestaat al; wis deze eerst"},409);
+    return json({stored:true,id:FORM_RECORD.id},201);
+  }catch{return json({error:"Proefformulier of opslag niet beschikbaar"},503);}
+}
+function inzendProefPagina(){
+  const nonce=crypto.randomUUID().replaceAll("-","");
+  const html=`<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Afgeschermd inzendproefformulier</title><style nonce="${nonce}">*{box-sizing:border-box}body{margin:0;background:#f8f1e4;color:#293b32;font:16px/1.6 system-ui,sans-serif}header,footer{background:#203128;color:#e4cda0;padding:1.2rem 5%}header{font:1.4rem Georgia,serif}main{max-width:760px;margin:auto;padding:2rem 1rem}h1,h2{font-family:Georgia,serif;font-weight:normal}.panel{background:#fffaf0;border:1px solid #cbb994;border-top:3px solid #a68b54;border-radius:5px;padding:1.2rem;margin-bottom:1rem}.notice{background:#eee3cf;padding:1rem;border-left:3px solid #a48a55}textarea{width:100%;font:inherit;padding:.7rem;min-height:90px}label{display:block;margin:.7rem 0}button{font:inherit;background:#25382e;color:#f5e6ca;border:1px solid #a68b54;border-radius:4px;padding:.65rem 1rem;cursor:pointer;margin:.3rem 0}button:disabled{opacity:.5;cursor:default}img{max-width:100%;height:auto}a{color:inherit}[hidden]{display:none!important}</style></head><body><header>75 jaar verwondering</header><main><h1>Deel jouw herinnering – beveiligde inzendproef</h1><p class="notice">Alleen de vaste fictieve tekst en getekende afbeelding kunnen worden verzonden. Geen echte persoonsgegevens. De openbare inzendfunctie blijft gesloten. Deze test staat los van de afgesloten ronde 1.</p><section class="panel"><h2>Proefformulier</h2><form id="form"><label for="story">Jouw fictieve herinnering</label><textarea id="story" readonly>${FORM_RECORD.story}</textarea><p>Vaste PNG-testafbeelding (wordt als bestand verstuurd)</p><img id="preview" alt="Getekend huisje" width="288" height="192"><label><input id="rights" type="checkbox" required> Ik bevestig de fictieve voorbeeldverklaring over gebruik.</label><label><input id="privacy" type="checkbox" required> Ik begrijp dat dit uitsluitend een technische proef is.</label><button id="send" type="submit" disabled>Verstuur proefinzending</button></form></section><section class="panel"><h2>Ontvangen in de opslag</h2><p id="status">Wordt gecontroleerd…</p><div id="stored" hidden><p id="received"></p><img id="receivedPhoto" alt="Teruggelezen testafbeelding" width="288" height="192"></div><button id="refresh" type="button">Vernieuwen</button> <button id="remove" type="button" disabled>Wis ontvangen proefinzending</button><p id="msg" role="status"></p></section><a href="/beheer">Terug naar het beheerdersatelier</a></main><footer>Herinneringen verdwijnen. De magie blijft.</footer><script nonce="${nonce}">
+const $=id=>document.getElementById(id);
+const fixture=${JSON.stringify(FORM_RECORD.photo)};
+let busy=false,known=false,exists=false;
+$('preview').src=fixture;
+function controls(){$('send').disabled=busy||!known||exists;$('remove').disabled=busy||!known||!exists;$('refresh').disabled=busy;}
+async function call(method,body){const r=await fetch('/beheer/api/inzendproef',{method,body,credentials:'same-origin',cache:'no-store',redirect:'error',headers:{'Accept':'application/json','X-Atelier-Request':'1'}});return {status:r.status,data:await r.json()};}
+function clearReceived(){$('stored').hidden=true;$('received').textContent='';$('receivedPhoto').removeAttribute('src');}
+async function refresh(){known=false;clearReceived();controls();const r=await call('GET');if(r.status===404&&r.data.error==='Geen proefobject gevonden'){exists=false;$('status').textContent='Geen ontvangen proefinzending.';}else if(r.status===200&&r.data.found===true&&r.data.submission?.id==='FORM-PROEF-001'&&r.data.submission.photo===fixture){exists=true;$('status').textContent='Eén proefinzending ontvangen en teruggelezen.';$('received').textContent=r.data.submission.story;$('receivedPhoto').src=r.data.submission.photo;$('stored').hidden=false;}else{throw Error('Opslag niet bevestigd.');}known=true;controls();}
+async function run(action){if(busy)return;busy=true;controls();$('msg').textContent='';try{await action();}catch(e){known=false;clearReceived();$('status').textContent='Niet bevestigd';$('msg').textContent=e.message||'Verzoek mislukt.';}finally{busy=false;controls();}}
+$('form').addEventListener('submit',event=>{event.preventDefault();if(!known||exists||busy||!$('rights').checked||!$('privacy').checked)return;run(async()=>{const f=new FormData();f.append('story',$('story').value);f.append('rights','yes');f.append('privacy','yes');const bytes=Uint8Array.from(atob(fixture.split(',')[1]),c=>c.charCodeAt(0));f.append('photo',new Blob([bytes],{type:'image/png'}),'proef.png');const r=await call('POST',f);if(r.status!==201||r.data.stored!==true)throw Error('Verzending niet bevestigd. Vernieuw eerst.');await refresh();if(!exists)throw Error('Ontvangst niet bevestigd.');$('rights').checked=false;$('privacy').checked=false;$('msg').textContent='Formulier met PNG-bestand verzonden, opgeslagen en teruggelezen.';});});
+$('refresh').onclick=()=>run(refresh);
+$('remove').onclick=()=>{if(confirm('Ontvangen fictieve proefinzending wissen?'))run(async()=>{const r=await call('DELETE');if(r.status!==200||!r.data.deleted)throw Error('Wissen niet bevestigd.');await refresh();if(exists)throw Error('Object nog aanwezig.');$('msg').textContent='Proefinzending gewist en afwezigheid gecontroleerd.';});};
+window.addEventListener('pagehide',clearReceived);window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});run(refresh);
+</script></body></html>`;
+  return new Response(html,{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","X-Content-Type-Options":"nosniff","X-Frame-Options":"DENY","Referrer-Policy":"no-referrer","Content-Security-Policy":"default-src 'none'; script-src 'nonce-"+nonce+"'; style-src 'nonce-"+nonce+"'; connect-src 'self'; img-src data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"}});
+}
+
+function beheerPagina() {
+  const nonce = crypto.randomUUID().replaceAll("-", "");
+  const html = `<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Beheerdersatelier – afgeschermde proef</title>
+<style nonce="${nonce}">
+*{box-sizing:border-box}body{margin:0;background:#f8f1e4;color:#293b32;font:16px/1.6 system-ui,sans-serif}header,footer{background:#203128;color:#e4cda0;padding:1.2rem 5%}header{font:1.4rem Georgia,serif}.hero{background:#25382e;color:#f5e6ca;padding:2rem 5%;border-bottom:4px solid #ac8b52}.inner,main{max-width:900px;margin:auto}main{padding:1.5rem 5% 3rem}h1,h2,h3{font-family:Georgia,serif;font-weight:normal;line-height:1.2}h1{font-size:clamp(2rem,5vw,3.8rem);margin:.3rem 0}h2{font-size:1.8rem}.eyebrow{font-size:.75rem;letter-spacing:.13em;text-transform:uppercase;font-weight:700}.notice{background:#eee3cf;border-left:3px solid #a48a55;padding:1rem;margin-bottom:1.2rem}.panel{background:#fffaf0;border:1px solid #cbb994;border-top:3px solid #a68b54;border-radius:5px;padding:1.2rem;margin-bottom:1rem}.row{display:flex;gap:.65rem;flex-wrap:wrap}button{font:inherit;border:1px solid #a68b54;border-radius:4px;padding:.65rem 1rem;background:#25382e;color:#f5e6ca;cursor:pointer}button:disabled{opacity:.5;cursor:default}button.remove{background:#fffaf0;color:#873f32;border-color:#b68b7c}button:focus-visible{outline:3px solid #bf8c39;outline-offset:3px}#entry{white-space:pre-wrap;overflow-wrap:anywhere}#msg{min-height:1.5em}.muted{color:#665d50;font-size:.88rem}[hidden]{display:none!important}
+</style></head><body><header>75 jaar verwondering</header><div class="hero"><div class="inner"><div class="eyebrow">Het atelier achter de schermen</div><h1>Beheerdersatelier</h1><p>Afgeschermde proef met de echte Europese opslagruimte.</p></div></div>
+<main><div class="notice"><strong>Proefstand – geen echte inzendingen.</strong> De openbare inzendfunctie blijft gesloten. Alleen drie vaste fictieve herinneringen kunnen worden opgeslagen, geselecteerd en gewist. Eén bevat een getekende PNG-testafbeelding. De proefronde kan handmatig worden afgesloten; alle drie vaste inzendingen worden dan gewist.</div>
+<section class="panel"><div class="eyebrow">Doek 01 · 22–26 december 2026</div><h2>Waar het allemaal begon</h2><p>Rondestatus: <strong id="round">Nog niet gecontroleerd</strong></p><p>Opslagstatus: <strong id="storage">Nog niet gecontroleerd</strong></p><p>Fictieve herinneringen: <strong id="count">–</strong> · Geselecteerd: <strong id="selected">–</strong></p><div class="row"><button id="refresh" type="button">Vernieuwen</button><button id="create" type="button" disabled>Maak drie proefinzendingen</button><button id="close" class="remove" type="button" disabled>Sluit proefronde en wis inzendingen</button></div><p id="msg" role="status" aria-live="polite"></p></section><div id="cards"></div><section class="panel"><h2>Inzendformulier testen</h2><p>Verstuur de vaste fictieve tekst en PNG via een beveiligd formulier, los van de afgesloten schilderronde.</p><a href="/beheer/inzendproef">Open beveiligd proefformulier</a></section><p class="muted">Alleen de drie vaste proefobjecten van ronde 1 worden gewist. De afsluitstatus wordt apart bewaard zonder verhalen of afbeeldingen. Geen automatische verwijdering of echte inzendingen in deze versie.</p></main><footer><em>Herinneringen verdwijnen. De magie blijft.</em></footer>
+<script nonce="${nonce}">
+const $=id=>document.getElementById(id);
+const ids=['PROEF-001','PROEF-002','PROEF-003'];
+let busy=false,known=false,closed=false,items=[];
+function controls(){
+ $('refresh').disabled=busy;
+ $('create').disabled=busy||!known||closed||items.length===3;
+ $('close').disabled=busy||!known||(closed&&items.length===0);
+ for(const b of $('cards').querySelectorAll('button'))b.disabled=busy||!known||closed;
+}
+async function api(path,method='GET'){
+ const r=await fetch('/beheer/api/herinneringen'+path,{method,credentials:'same-origin',cache:'no-store',redirect:'error',headers:{'Accept':'application/json','X-Atelier-Request':'1'}});
+ let data;try{data=await r.json()}catch{throw Error('Geen geldig antwoord. Meld opnieuw aan indien nodig.')}
+ return {status:r.status,data};
+}
+function node(tag,text){const el=document.createElement(tag);if(text!==undefined)el.textContent=text;return el;}
+function render(){
+ $('cards').replaceChildren();
+ for(const item of items){
+  const card=node('section');card.className='panel';
+  const label=node('div',item.id+' · Fictief · '+(item.selected?'Geselecteerd':'Niet geselecteerd'));label.className='eyebrow';
+  card.append(label,node('h2',item.title),node('p',item.story));
+  if(item.photo){if(typeof item.photo!=='string'||!item.photo.startsWith('data:image/png;base64,')||item.photo.length>10000)throw Error('Ongeldige testafbeelding.');const img=node('img');img.src=item.photo;img.alt='Getekend fictief huisje';img.width=288;img.height=192;card.append(img);}
+  const row=node('div');row.className='row';
+  const select=node('button',item.selected?'Selectie opheffen':'Selecteren');
+  select.onclick=()=>run(async()=>{const r=await api('/'+item.id+'/'+(item.selected?'deselecteer':'selecteer'),'POST');if(r.status!==200||!r.data.updated)throw Error('Selectie niet bevestigd.');await refresh();$('msg').textContent='Selectie opgeslagen en teruggelezen.';});
+  const remove=node('button','Verwijderen');remove.className='remove';
+  remove.onclick=()=>{if(confirm('Alleen deze fictieve herinnering wissen?'))run(async()=>{const r=await api('/'+item.id,'DELETE');if(r.status!==200||!r.data.deleted)throw Error('Verwijdering niet bevestigd.');await refresh();if(items.some(x=>x.id===item.id))throw Error('Object nog aanwezig.');$('msg').textContent='Proefobject gewist; afwezigheid gecontroleerd.';});};
+  row.append(select,remove);card.append(row);$('cards').append(card);
+ }
+}
+async function refresh(){
+ known=false;items=[];$('cards').replaceChildren();$('round').textContent='Wordt gecontroleerd…';controls();$('storage').textContent='Wordt gecontroleerd…';$('count').textContent='–';$('selected').textContent='–';
+ const r=await api('');if(r.status!==200||typeof r.data.closed!=='boolean'||!Array.isArray(r.data.items)||r.data.items.length>3||r.data.items.some(x=>x.synthetic!==true||!ids.includes(x.id)||typeof x.selected!=='boolean'))throw Error('Opslag niet bevestigd.');
+ items=r.data.items;closed=r.data.closed;$('round').textContent=closed?(items.length?'Afgesloten; wissen nog niet voltooid':'Afgesloten'):'Open voor fictieve beheerproeven';$('storage').textContent=closed&&items.length===0?'Geen proefinzendingen meer; afsluitstatus bewaard':r.data.storageEmpty?'Bereikbaar en leeg':'Bereikbaar, bevat objecten';$('count').textContent=String(items.length);$('selected').textContent=String(items.filter(x=>x.selected).length);render();known=true;controls();
+}
+async function run(action){
+ if(busy)return;busy=true;controls();$('msg').textContent='';
+ try{await action()}catch(e){known=false;items=[];$('cards').replaceChildren();$('round').textContent='Niet bevestigd';$('storage').textContent='Niet bevestigd';$('count').textContent='–';$('selected').textContent='–';$('msg').textContent=e.message||'Verzoek mislukt.';}finally{busy=false;controls();}
+}
+$('refresh').onclick=()=>run(async()=>{await refresh();$('msg').textContent='Opslag gecontroleerd.';});
+$('create').onclick=()=>run(async()=>{const existing=items.map(x=>x.id);for(const id of ids){if(existing.includes(id))continue;const r=await api('/'+id,'POST');if(r.status!==201||!r.data.stored)throw Error('Aanmaken niet bevestigd. Vernieuw eerst.');}await refresh();$('msg').textContent='Drie proefinzendingen opgeslagen en teruggelezen.';});
+$('close').onclick=()=>{if(confirm('Proefronde 1 definitief afsluiten en alle bijbehorende fictieve verhalen en afbeeldingen wissen, ook de geselecteerde?'))run(async()=>{const r=await api('/afsluiten','POST');if(r.status!==200||r.data.closed!==true||r.data.remaining!==0)throw Error('Afsluiting of wissen niet bevestigd. Vernieuw en probeer zo nodig opnieuw.');await refresh();if(!closed||items.length!==0)throw Error('Afsluiting niet bevestigd.');$('msg').textContent='Proefronde afgesloten. Alle proefinzendingen gewist en afwezigheid gecontroleerd.';});};
+window.addEventListener('pagehide',()=>{items=[];$('cards').replaceChildren();});
+window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
+run(refresh);
+</script></body></html>`;
+  return new Response(html, { headers: {
+    "Content-Type": "text/html; charset=utf-8", "Cache-Control":"no-store",
+    "X-Content-Type-Options":"nosniff", "X-Frame-Options":"DENY",
+    "Referrer-Policy":"no-referrer",
+    "Content-Security-Policy": "default-src 'none'; script-src 'nonce-"+nonce+"'; style-src 'nonce-"+nonce+"'; connect-src 'self'; img-src data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+  }});
+}
+
+async function browserBeheer(request, env, ctx, path, method) {
+  if (!(await browserAuthorized(ctx, env))) return json({error:"Cloudflare Access vereist"},403);
+  if (method === "GET" && (path === "/beheer" || path === "/beheer/")) return beheerPagina();
+  if (method === "GET" && path === "/beheer/inzendproef") return inzendProefPagina();
+  if (request.headers.get("X-Atelier-Request") !== "1") return json({error:"Niet toegestaan"},403);
+  if (method !== "GET" && request.headers.get("Origin") !== new URL(request.url).origin)
+    return json({error:"Ongeldige herkomst"},403);
+  if (path === "/beheer/api/inzendproef") return formProef(request,env.ATELIER_BUCKET,method);
+  if (path === "/beheer/api/herinneringen" || path.startsWith("/beheer/api/herinneringen/")) return testApi(env.ATELIER_BUCKET,path,method);
+  if (path === "/beheer/api/proef") return proef(method, env.ATELIER_BUCKET, FOTO_KEY, FOTO_DATA);
+  if (method === "GET" && path === "/beheer/api/status") {
+    try {
+      const page = await env.ATELIER_BUCKET.list({limit:1});
+      return json({storageConnected:true,storageEmpty:page.objects.length===0&&!page.truncated,acceptingSubmissions:false});
+    } catch { return json({error:"Opslag niet beschikbaar"},503); }
+  }
+  return json({error:"Niet gevonden"},404);
+}
+
+// Alleen publieke, niet-persoonlijke status. Geen opslagtoegang en geen inzending.
+function websiteStatus(request){
+  const origin=request.headers.get("Origin");
+  const allowed=new Set(["https://75jaarverwondering.nl","https://www.75jaarverwondering.nl"]);
+  if(origin&&!allowed.has(origin))return json({error:"Ongeldige herkomst"},403);
+  const response=json({atelier:"75 jaar verwondering",version:"0.11",connectionTest:true,acceptingSubmissions:false});
+  const headers=new Headers(response.headers);
+  headers.set("Vary","Origin");
+  if(origin)headers.set("Access-Control-Allow-Origin",origin);
+  return new Response(response.body,{status:response.status,headers});
+}
+
+// Transportproef: geen R2-binding, geen log van inhoud, geen terugsturen van invoer.
+async function websiteTransport(request,env){
+  const origin=request.headers.get("Origin");
+  if(origin!=="https://75jaarverwondering.nl"&&origin!=="https://www.75jaarverwondering.nl")
+    return json({error:"Ongeldige herkomst"},403);
+  const reply=(value,status=200)=>{
+    const response=json(value,status), headers=new Headers(response.headers);
+    headers.set("Access-Control-Allow-Origin",origin);
+    headers.set("Vary","Origin");
+    return new Response(response.body,{status:response.status,headers});
+  };
+  if(request.method!=="POST")return reply({error:"Methode niet toegestaan"},405);
+  const type=request.headers.get("Content-Type")||"";
+  if(!type.toLowerCase().startsWith("multipart/form-data;")||type.length>256)
+    return reply({error:"Ongeldig proefformulier"},415);
+  if(Number(request.headers.get("Content-Length")||0)>8192)
+    return reply({error:"Proefformulier te groot"},413);
+  const reader=request.body?.getReader();
+  if(!reader)return reply({error:"Leeg proefformulier"},400);
+  const chunks=[];let total=0;
+  try{
+    while(true){
+      const {done,value}=await reader.read();if(done)break;
+      total+=value.byteLength;
+      if(total>8192){await reader.cancel();return reply({error:"Proefformulier te groot"},413);}
+      chunks.push(value);
+    }
+    const form=await new Response(new Blob(chunks),{headers:{"Content-Type":type}}).formData();
+    if([...form.keys()].sort().join(",")!=="photo,privacy,rights,story,turnstile"||
+       form.get("story")!==FORM_RECORD.story||form.get("rights")!=="yes"||form.get("privacy")!=="yes")
+      return reply({error:"Alleen vaste fictieve proefgegevens toegestaan"},400);
+    const photo=form.get("photo"),expected=atob(FORM_RECORD.photo.split(",")[1]);
+    if(typeof photo==="string"||!photo||photo.type!=="image/png"||photo.name!=="proef.png"||photo.size!==expected.length)
+      return reply({error:"Alleen vaste PNG-testafbeelding toegestaan"},400);
+    const bytes=new Uint8Array(await photo.arrayBuffer());
+    for(let i=0;i<bytes.length;i++)if(bytes[i]!==expected.charCodeAt(i))
+      return reply({error:"Afwijkende testafbeelding"},400);
+    const token=form.get("turnstile");
+    if(typeof token!=="string"||!token.trim()||token.length>2048)
+      return reply({error:"Veiligheidscontrole vereist"},403);
+    if(typeof env.TURNSTILE_SECRET!=="string"||!env.TURNSTILE_SECRET.trim())
+      return reply({error:"Veiligheidscontrole niet beschikbaar",diagnostic:"T01"},503);
+    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);
+    try{
+      const response=await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify",{
+        method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},
+        body:new URLSearchParams({secret:env.TURNSTILE_SECRET.trim(),response:token}),
+        redirect:"error",signal:controller.signal
+      });
+      const validation=await response.json().catch(()=>null);
+      const codes=Array.isArray(validation?.["error-codes"])?validation["error-codes"]:[];
+      if(codes.includes("invalid-input-secret")||codes.includes("missing-input-secret"))
+        return reply({error:"Veiligheidscontrole niet beschikbaar",diagnostic:"T02"},503);
+      if(!response.ok)return reply({error:"Veiligheidscontrole niet beschikbaar",diagnostic:"T03"},503);
+      if(!validation)return reply({error:"Veiligheidscontrole niet beschikbaar",diagnostic:"T04"},503);
+      if(validation.success!==true)
+        return reply({error:"Veiligheidscontrole niet geslaagd",diagnostic:codes.includes("timeout-or-duplicate")?"T05":codes.includes("internal-error")?"T06":"T07"},403);
+      if(validation.hostname!==new URL(origin).hostname||validation.action!=="transport_proef")
+        return reply({error:"Veiligheidscontrole niet geslaagd",diagnostic:"T08"},403);
+    }catch{return reply({error:"Veiligheidscontrole niet beschikbaar",diagnostic:controller.signal.aborted?"T09":"T10"},503);}
+    finally{clearTimeout(timer);}
+    return reply({version:"0.11",transportTest:true,storyVerified:true,photoVerified:true,turnstileVerified:true,stored:false,acceptingSubmissions:false});
+  }catch{return reply({error:"Proefverzoek kon niet worden verwerkt"},400);}
+}
+
+export default {
+  async fetch(request, env, ctx) {
+    const path = new URL(request.url).pathname;
+    const method = request.method;
+
+    if(path==="/website-transport-proef")return websiteTransport(request,env);
+    if(path==="/website-status"){
+      if(method!=="GET")return json({error:"Methode niet toegestaan"},405);
+      return websiteStatus(request);
+    }
+
+    if (method === "GET" && (path === "/" || path === "/status")) {
+      return json({ atelier: "75 jaar verwondering", version: "0.11", acceptingSubmissions: false });
+    }
+
+    if (path === "/beheer" || path.startsWith("/beheer/")) {
+      return browserBeheer(request, env, ctx, path, method);
+    }
+
+    if (path === "/admin" || path.startsWith("/admin/")) {
+      if (!(await authorized(request, env.ADMIN_TOKEN))) {
+        return json({ error: "Niet toegestaan" }, 401);
+      }
+      if (path === "/admin/proef") {
+        return proef(method, env.ATELIER_BUCKET);
+      }
+      if (method === "GET" && path === "/admin/status") {
+        try {
+          const page = await env.ATELIER_BUCKET.list({ limit: 1 });
+          return json({ storageConnected: true, storageEmpty: page.objects.length === 0 && !page.truncated, acceptingSubmissions: false });
+        } catch {
+          return json({ error: "Opslag niet beschikbaar" }, 503);
+        }
+      }
+      return json({ error: "Niet gevonden" }, 404);
+    }
+
+    if (path === "/submit") {
+      return json({ error: "Het atelier is nog gesloten" }, 503);
+    }
+    return json({ error: "Niet gevonden" }, 404);
+  }
+};
