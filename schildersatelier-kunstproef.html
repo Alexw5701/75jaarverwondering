@@ -1,0 +1,103 @@
+<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'"><title>Schildersatelier – proef 0.25</title><style>
+*{box-sizing:border-box}body{margin:0;background:#f8f1e4;color:#293b32;font:16px/1.6 system-ui,sans-serif}header,footer{background:#203128;color:#e4cda0;padding:1.2rem max(5%,calc((100% - 900px)/2))}header strong{font:1.4rem Georgia,serif}header a,footer a{color:inherit}header{display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap}.hero{background:#25382e;color:#f5e6ca;padding:2.5rem 5%;border-bottom:4px solid #ac8b52}.inner,main{max-width:900px;margin:auto}main{padding:2rem 5% 3rem}h1,h2,h3{font-family:Georgia,serif;font-weight:normal;line-height:1.2}h1{font-size:clamp(2.4rem,6vw,4rem);margin:.35rem 0}h2{font-size:1.8rem;margin:.3rem 0 1rem}.eyebrow{text-transform:uppercase;letter-spacing:.13em;font-size:.75rem;font-weight:700}.notice{background:#eee3cf;padding:1rem;border-left:3px solid #a48a55;margin:0 0 1.5rem}.panel{background:#fffaf0;border:1px solid #cbb994;border-top:4px solid #a68b54;border-radius:6px;padding:clamp(1rem,3vw,2rem)}label{display:block;font-weight:600;margin:1.25rem 0 .35rem}textarea,input[type=file]{font:inherit;width:100%;padding:.75rem;border:1px solid #9b7950;border-radius:4px;background:white;color:#293b32}textarea{resize:vertical;min-height:145px}.muted{color:#665d50;font-size:.88rem}.row{display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap}.check{display:flex;align-items:flex-start;gap:.7rem;font-weight:400}.check input{margin-top:.45rem;accent-color:#25382e;min-width:17px}button{font:inherit;cursor:pointer;border:1px solid #a68b54;border-radius:4px;padding:.7rem 1rem;background:#25382e;color:#f5e6ca}button.secondary{background:transparent;color:#25382e}button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #bf8c39;outline-offset:3px}.actions{display:flex;gap:.7rem;flex-wrap:wrap;margin-top:1.5rem}#photo-preview{max-width:100%;max-height:230px;display:block;margin:1rem 0;border:4px double #9b7950}#result{margin-top:1.2rem;padding:1rem;background:#eee3cf;border-left:3px solid #a48a55}#result h3{margin:0 0 .4rem}#result p{margin:.5rem 0}[hidden]{display:none!important}.separator{border-top:1px solid #cbb994;margin:1.5rem 0}footer{font-size:.9rem}
+
+.step{font-size:.77rem;letter-spacing:.13em;text-transform:uppercase;color:#80623d;font-weight:700;margin:1.6rem 0 .4rem}.panel+.panel{margin-top:1.2rem}button:disabled{opacity:.55;cursor:not-allowed}.error{color:#8b3022}fieldset{border:0;padding:0;margin:0}legend{font:1.6rem Georgia,serif}#result{overflow-wrap:anywhere}#photo-preview{height:auto;object-fit:contain}details{margin-top:.8rem}summary{cursor:pointer}#review-story{white-space:pre-wrap;overflow-wrap:anywhere}.review-image{max-width:100%;max-height:230px;border:4px double #9b7950;display:block;margin:1rem 0}
+
+.source{border:1px solid #cbb994;padding:1rem;border-radius:4px}.source p{margin:.35rem 0}.source small{color:#665d50}.prompt{white-space:pre-wrap;background:#eee3cf;padding:1rem}.panel{margin-bottom:1.2rem}
+.painting{display:block;width:100%;height:auto;max-height:650px;object-fit:contain;border:5px double #a68b54;background:#eee3cf;margin:1rem 0}#prompt{min-height:220px}.source{cursor:pointer}</style></head><body><header><strong>75 jaar verwondering</strong><a href="./">Terug naar de website</a></header><div class="hero"><div class="inner"><div class="eyebrow">Het atelier van herinneringen · proef 0.25</div><h1>Van herinnering naar schilderij</h1><p>Een eigen sprookjeswereld, geboren uit kleine herinneringen.</p></div></div><main><div class="notice"><strong>Lokale demonstratie – echte inzendingen gesloten.</strong><p>Gebruik uitsluitend de vier vaste fictieve bijdragen. Kopieer de conceptopdracht naar ChatGPT om daar handmatig een proefschilderij te laten maken en laad het resultaat hier lokaal in. Deze pagina roept geen AI-dienst aan, verstuurt geen beelden, bewaart niets op een server en publiceert niets openbaar. Alleen de actieve proefstatus wordt gewist; de vaste fictieve voorbeeldteksten blijven onderdeel van de demonstratiecode.</p></div><section class="panel"><p class="eyebrow">Doek 01 van 75</p><h2>Waar het allemaal begon</h2><p id="phase" role="status"></p><p id="count"></p></section><section class="panel" id="selection"><p class="step">01 · Creatieve selectie</p><h2>Kies de herinneringen</h2><p>Een gewijzigde selectie verwijdert het vorige concept en trekt de goedkeuring in.</p><div id="sources"></div><button id="prepare">Bereid schilderij voor</button></section><section class="panel" id="draft" hidden><p class="step">02 · Van opdracht naar kunstwerk</p><h2>Een wereld van verwondering</h2><p id="motifs"></p><label for="prompt">Conceptopdracht voor AI</label><textarea id="prompt" readonly></textarea><button id="copy" class="secondary">Kopieer AI-opdracht</button><p id="copy-status" role="status"></p><h3>Laad het AI-schilderij in</h3><p>Gebruik alleen een nieuw fictief kunstwerk zonder persoonsgegevens. De herkomst van het beeld wordt niet automatisch gecontroleerd. JPEG, PNG of WebP, maximaal 10 MB en 20 megapixel. Het beeld blijft in deze browser.</p><label for="file">Kies het gemaakte schilderij</label><input id="file" type="file" accept="image/jpeg,image/png,image/webp"><p id="image-status" role="status"></p><img id="draft-art" class="painting" alt="Lokaal ingeladen proefschilderij" hidden><p id="art-info" class="muted"></p><button id="remove" class="secondary">Verwerp schilderij en kies een nieuw beeld</button><p id="approval" role="status"></p><div class="actions"><button id="approve">Keur schilderij goed</button><button id="reject" class="secondary">Trek goedkeuring in</button></div></section><section class="panel"><p class="step">03 · Onthulling en opschoning</p><h2>Het moment van verwondering</h2><p>Alleen het ingeladen en goedgekeurde beeld kan verschijnen in de lokale proefgalerij. Bij onthulling verdwijnen de actieve bronbijdragen, selectie en conceptopdracht, ook zonder goedkeuring.</p><div class="actions"><button id="reveal">Simuleer onthulling 19.52 uur</button><button id="reset" class="secondary">Start proef opnieuw</button></div></section><section class="panel" id="gallery" hidden><p class="step">Lokale proefgalerij</p><h2 id="pub-title"></h2><p id="pub-text"></p><img id="pub-art" class="painting" alt="Goedgekeurd lokaal proefschilderij" hidden></section></main><footer>75 jaar verwondering<br><em>Herinneringen verdwijnen. De magie blijft.</em><p>Een onafhankelijk kunstproject, niet verbonden aan de Efteling.</p></footer><script>const sources=[
+ {id:"a",title:"Het eerste bezoek",story:"Aan het einde van een bospaadje zag ik een klein huisje met warme lichtjes.",motifs:["kronkelend bospad","klein huisje","warm vensterlicht"],icon:"🏡"},
+ {id:"b",title:"De dansende kaarsen",story:"In de schemering leken de vlammetjes te dansen.",motifs:["dansend kaarslicht","blauwe schemering"],icon:"🕯️"},
+ {id:"c",title:"Een avond vol sterren",story:"Boven een stil plein straalden de sterren.",motifs:["sterrenhemel","stil dorpsplein"],icon:"✨"},
+ {id:"d",title:"Het geheime poortje",story:"Een oud poortje tussen twee bomen voelde als het begin van een avontuur.",motifs:["oude houten poort","hoge bomen"],icon:"🌳"}
+];
+function initial(){return {phase:"atelier",sources:sources.map(x=>({...x,motifs:[...x.motifs]})),selected:[],draft:null,approved:false,publication:null};}
+function transition(s,event,arg){
+ if(event==="reset")return initial();
+ if(s.phase!=="atelier")return s;
+ if(event==="select"){
+  if(!s.sources.some(x=>x.id===arg))return s;
+  return {...s,selected:s.selected.includes(arg)?s.selected.filter(x=>x!==arg):[...s.selected,arg],draft:null,approved:false};
+ }
+ if(event==="prepare"){
+  if(!s.selected.length)return s;
+  const motifs=[...new Set(s.sources.filter(x=>s.selected.includes(x.id)).flatMap(x=>x.motifs))];
+  const prompt="Maak één origineel nostalgisch sprookjesachtig digitaal schilderij in liggend formaat 3:2, met de sfeer van een rijk geïllustreerd Europees sprookjesboek uit het midden van de twintigste eeuw. Fijn penwerk, zachte aquarel- en gouachetexturen, gedempte aardetinten, warme gouden lichtaccenten, subtiele verouderde papierstructuur, gedetailleerde natuurlijke omgeving en een uitnodigende compositie met diepte. Thema: Waar het allemaal begon. Combineer de volgende algemene motieven in één samenhangende scène: "+motifs.join(", ")+". Geen herkenbare personen, namen, logo’s, tekst, watermerken, bestaande personages of letterlijke kopieën van foto's. Geen kader of passe-partout.";
+  return {...s,draft:{title:"Een wereld van verwondering",motifs,prompt,art:null},approved:false};
+ }
+ if(event==="image"&&s.draft&&arg&&typeof arg.url==="string"&&arg.url.startsWith("blob:"))return {...s,draft:{...s.draft,art:arg},approved:false};
+ if(event==="remove"&&s.draft)return {...s,draft:{...s.draft,art:null},approved:false};
+ if(event==="approve"&&s.draft?.art)return {...s,approved:true};
+ if(event==="reject"&&s.draft)return {...s,approved:false};
+ if(event==="reveal")return {...s,phase:"afgerond",sources:[],selected:[],draft:null,approved:false,publication:s.approved&&s.draft?.art?{title:s.draft.title,art:s.draft.art}:null};
+ return s;
+}
+
+const $=id=>document.getElementById(id);
+let state=initial(),revision=0,busy=false;
+function el(tag,txt){const e=document.createElement(tag);if(txt!==undefined)e.textContent=txt;return e;}
+function urls(s){return [s.draft?.art?.url,s.publication?.art?.url].filter(Boolean);}
+function dispatch(event,arg){
+ const prev=state;state=transition(state,event,arg);
+ if(["select","prepare","remove","reset","reveal"].includes(event)){revision++;busy=false;$("file").value="";$("image-status").textContent="";}
+ for(const u of urls(prev))if(!urls(state).includes(u))URL.revokeObjectURL(u);
+ render();
+}
+function imageView(id,art){const img=$(id);if(art){if(img.getAttribute("src")!==art.url)img.src=art.url;img.hidden=false;}else{img.removeAttribute("src");img.hidden=true;}}
+function render(){
+ $("phase").textContent=state.phase==="atelier"?"SIMULATIE · 26 december 2026, 12.00 uur · Atelierfase":"SIMULATIE · 26 december 2026, 19.52 uur · Afgerond";
+ $("count").textContent="Fictieve bronnen in lokale proefstatus: "+state.sources.length+" · Geselecteerd: "+state.selected.length;
+ $("sources").replaceChildren();
+ for(const x of state.sources){const label=el("label");label.className="check source";const cb=el("input");cb.type="checkbox";cb.checked=state.selected.includes(x.id);cb.onchange=()=>dispatch("select",x.id);const body=el("span");body.append(el("strong",x.icon+" "+x.title),el("p",x.story),el("small","Algemene motieven: "+x.motifs.join(", ")));label.append(cb,body);$("sources").append(label);}
+ $("prepare").disabled=!state.selected.length||state.phase!=="atelier";
+ $("selection").hidden=state.phase!=="atelier";
+ $("draft").hidden=!state.draft;
+ $("prompt").value=state.draft?.prompt||"";
+ $("motifs").textContent=state.draft?.motifs.join(" · ")||"";
+ const art=state.draft?.art;
+ imageView("draft-art",art);
+ $("art-info").textContent=art?art.width+" × "+art.height+" pixels · lokaal opnieuw gecodeerde JPEG":"Nog geen schilderij ingeladen.";
+ $("file").disabled=busy||!state.draft;
+ $("remove").disabled=!art||busy;
+ $("approval").textContent=state.approved?"Goedgekeurd voor gesimuleerde onthulling.":art?"Nog niet goedgekeurd.":"Goedkeuring pas mogelijk nadat een schilderij is ingeladen.";
+ $("approve").disabled=busy||state.approved||!art;
+ $("reject").disabled=busy||!state.approved;
+ $("reveal").disabled=busy||state.phase!=="atelier";
+ $("gallery").hidden=state.phase!=="afgerond";
+ $("pub-title").textContent=state.publication?.title||"Geen schilderij gepubliceerd";
+ $("pub-text").textContent=state.publication?"Goedgekeurd schilderij onthuld (uitsluitend lokaal). Fictieve bijdragen en conceptopdracht uit de actieve proefstatus gewist.":"Geen goedgekeurd schilderij; fictieve bijdragen uit de actieve proefstatus gewist.";
+ imageView("pub-art",state.publication?.art);
+}
+async function loadArt(file){
+ if(!file||!state.draft||state.phase!=="atelier")return;
+ dispatch("remove");
+ const rev=revision;busy=true;render();$("image-status").textContent="Afbeelding lokaal verwerken…";
+ let temp=null;
+ try{
+  if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>10*1024*1024||file.size===0)throw Error("Kies een JPEG, PNG of WebP van maximaal 10 MB.");
+  temp=URL.createObjectURL(file);
+  const img=new Image();img.src=temp;await img.decode();
+  if(rev!==revision)return;
+  const w=img.naturalWidth,h=img.naturalHeight;
+  if(!w||!h||w*h>20000000)throw Error("Afbeelding mag maximaal 20 megapixel zijn.");
+  const scale=Math.min(1,1800/Math.max(w,h)),canvas=document.createElement("canvas");
+  canvas.width=Math.max(1,Math.round(w*scale));canvas.height=Math.max(1,Math.round(h*scale));
+  const ctx=canvas.getContext("2d");if(!ctx)throw Error("Fotobewerking is niet beschikbaar.");
+  ctx.fillStyle="#fff";ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);
+  const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",.9));
+  if(rev!==revision)return;
+  if(!blob||blob.type!=="image/jpeg")throw Error("Afbeelding kon niet worden verwerkt.");
+  const url=URL.createObjectURL(blob);
+  busy=false;dispatch("image",{url,width:canvas.width,height:canvas.height});$("image-status").textContent="Schilderij lokaal ingeladen. Controleer het beeld vóór goedkeuring.";
+ }catch(e){if(rev===revision){busy=false;render();$("image-status").textContent=e instanceof Error?e.message:"Afbeelding kon niet worden verwerkt.";}}
+ finally{if(temp)URL.revokeObjectURL(temp);if(rev===revision)$("file").value="";}
+}
+$("file").onchange=()=>{const f=$("file").files[0];if(f)loadArt(f);};
+$("copy").onclick=async()=>{const p=$("prompt");try{await navigator.clipboard.writeText(p.value);$("copy-status").textContent="Opdracht gekopieerd.";}catch{p.focus();p.select();$("copy-status").textContent="Opdracht geselecteerd. Kopieer met Ctrl+C.";}};
+$("prepare").onclick=()=>dispatch("prepare");
+$("approve").onclick=()=>dispatch("approve");
+$("reject").onclick=()=>dispatch("reject");
+$("remove").onclick=()=>dispatch("remove");
+$("reveal").onclick=()=>{if(confirm("Simuleer 19.52 uur? De fictieve bijdragen worden uit de actieve proefstatus gewist."))dispatch("reveal");};
+$("reset").onclick=()=>{if(confirm("Proef opnieuw starten? Het lokale schilderij en concept worden gewist."))dispatch("reset");};
+window.addEventListener("pagehide",()=>dispatch("reset"));render();
+</script></body></html>
