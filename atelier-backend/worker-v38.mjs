@@ -2360,7 +2360,7 @@ export default {
     }
 
     if (method === "GET" && (path === "/" || path === "/status")) {
-      return json({ atelier: "75 jaar verwondering", version: "0.33", acceptingSubmissions: false });
+      return json({ atelier: "75 jaar verwondering", version: "0.38", acceptingSubmissions: false, roundStatusEndpoint: "doekNN/status" });
     }
 
     if (path === "/beheer" || path.startsWith("/beheer/")) {
