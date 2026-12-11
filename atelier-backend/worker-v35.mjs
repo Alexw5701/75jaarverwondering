@@ -441,7 +441,7 @@ const CAL18_ROUNDS=[
   {
     "number": 1,
     "title": "Waar het allemaal begon",
-    "opens_at": "2026-12-22T00:00:00+01:00",
+    "opens_at": "2026-12-11T00:00:00+01:00",
     "closes_at": "2026-12-26T12:00:00+01:00",
     "reveals_at": "2026-12-26T19:52:00+01:00"
   },
