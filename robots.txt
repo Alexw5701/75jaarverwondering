@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://75jaarverwondering.nl/sitemap.xml
