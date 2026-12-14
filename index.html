@@ -1,5 +1,10 @@
 <!doctype html>
-<html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#25382e"><meta name="robots" content="index,follow,max-image-preview:large"><title>Efteling 75 jaar (1952–2027) | 75 jaar verwondering</title><meta name="description" content="Deel jouw herinnering aan de Efteling en ontdek hoe 75 digitale schilderijen ontstaan. Een onafhankelijk fanproject voor het jubileum in 2027."><link rel="canonical" href="https://75jaarverwondering.nl/">
+<html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#25382e"><meta name="robots" content="index,follow,max-image-preview:large"><title>Efteling 75 jaar (1952–2027) | 75 jaar verwondering</title>
+<meta property="og:image" content="https://75jaarverwondering.nl/atelier-delen.jpg">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:alt" content="75 jaar verwondering – een schildersezel in een bosatelier voor het onafhankelijke Efteling-fanproject">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="description" content="Deel jouw herinnering aan de Efteling en ontdek hoe 75 digitale schilderijen ontstaan. Een onafhankelijk fanproject voor het jubileum in 2027."><link rel="canonical" href="https://75jaarverwondering.nl/">
 <meta property="og:locale" content="nl_NL"><meta property="og:type" content="website"><meta property="og:title" content="Efteling 75 jaar (1952–2027) | 75 jaar verwondering"><meta property="og:description" content="Deel jouw herinnering aan de Efteling en ontdek hoe 75 digitale schilderijen ontstaan. Een onafhankelijk fanproject voor het jubileum in 2027."><meta property="og:url" content="https://75jaarverwondering.nl/"><meta property="og:site_name" content="75 jaar verwondering">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","url":"https://75jaarverwondering.nl/","name":"75 jaar verwondering","description":"Deel jouw herinnering aan de Efteling en ontdek hoe 75 digitale schilderijen ontstaan. Een onafhankelijk fanproject voor het jubileum in 2027.","inLanguage":"nl-NL"}</script>
 <style>
@@ -27,7 +32,7 @@ button.frame:focus-visible{outline:3px solid #405e49;outline-offset:3px}
 </style></head><body><a class="skip" href="#main">Naar inhoud</a><header><a class="brand" href="#" aria-label="75 jaar verwondering, startpagina"><svg viewBox="0 0 64 64" aria-hidden="true" class="mark"><circle cx="32" cy="32" r="29" fill="none" stroke="currentColor"/><circle cx="32" cy="32" r="25" fill="none" stroke="currentColor" opacity=".45"/><path d="M17 44V23h30v21M14 44h36M23 45l-4 9m22-9 4 9M32 13v9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M32 25l2.4 6.6L41 34l-6.6 2.4L32 43l-2.4-6.6L23 34l6.6-2.4z" fill="currentColor"/></svg><span>75 jaar verwondering</span></a><nav aria-label="Hoofdnavigatie"><a href="#atelier">Het atelier</a><a href="#meedoen">Meedoen</a><a href="#galerij">Galerij</a><a href="#over">Over ons</a><a href="#vragen">Veelgestelde vragen</a></nav></header>
 <div class="hero"><div class="hero-inner"><div><p class="eyebrow">1952 — 2027 · Onafhankelijk kunstproject</p><h1>75 jaar<br>verwondering</h1><p class="lead serif">Het atelier van herinneringen</p><p>Een schoolreisje, een bezoek met opa en oma, een oude foto of een moment dat je nooit bent vergeten. Samen brengen we herinneringen aan 75 jaar Efteling tot leven in 75 originele digitale schilderijen.</p><p><em>Herinneringen verdwijnen. De magie blijft.</em></p><a class="button" href="inzenden.html">Deel jouw herinnering</a><a class="button secondary" href="#galerij">Bekijk de 75 doeken</a><div class="hero-clock"><p class="eyebrow" id="hero-clock-label">Eerste onthulling · 26 december 2026</p><time id="hero-countdown" datetime="2026-12-26T19:52:00+01:00">26 december 2026 · 19.52 uur</time><small id="hero-clock-note">Bekijk de actuele inzendstatus op het formulier.</small></div><div class="facts"><div><b>75</b><span>schilderijen</span></div><div><b>5</b><span>dagen per ronde</span></div><div><b>1</b><span>gezamenlijk verhaal</span></div></div></div>
 <figure id="hero-atelier">
-<img id="atelier-still" class="ornament" src="atelier.svg" width="640" height="680" alt="Een nostalgisch schildersatelier met een lege schildersezel, oude boeken, penselen en uitzicht op een sprookjesachtig bos.">
+<img id="atelier-still" class="ornament" src="atelier.svg" fetchpriority="high" width="640" height="680" alt="Een nostalgisch schildersatelier met een lege schildersezel, oude boeken, penselen en uitzicht op een sprookjesachtig bos.">
 <video id="atelier-film" class="ornament" width="508" height="378" muted playsinline loop controls preload="metadata" style="display:none;height:auto;border-radius:8px" aria-label="Voorbeeldanimatie: een penseel schildert langzaam een sprookjesachtig boslandschap op een doek."></video>
 <figcaption id="atelier-caption" class="muted" style="color:#cdbb98;text-align:center">Het doek wacht op jullie herinneringen.</figcaption>
 <script>
@@ -44,7 +49,13 @@ button.frame:focus-visible{outline:3px solid #405e49;outline-offset:3px}
     if(!motion.matches){video.muted=true;video.play().catch(function(){});}
   },{once:true});
   if(motion.addEventListener){motion.addEventListener('change',function(e){if(e.matches)video.pause();});}
-  video.src='75jaarverwondering-schilderanimatie.mp4';
+  const startFilm=()=>{video.src='75jaarverwondering-schilderanimatie.mp4';};
+  if('IntersectionObserver' in window && window.matchMedia('(max-width: 760px)').matches){
+    const observer=new IntersectionObserver(entries=>{
+      if(entries.some(entry=>entry.isIntersecting)){observer.disconnect();startFilm();}
+    },{rootMargin:'240px'});
+    observer.observe(still);
+  }else startFilm();
 })();
 </script>
 </figure></div></div>
