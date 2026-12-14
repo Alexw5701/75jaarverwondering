@@ -1,0 +1,44 @@
+name: Meld gepubliceerde doeken bij IndexNow
+on:
+  schedule:
+    - cron: '32 21 * * *'
+  workflow_dispatch:
+permissions: {}
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Controleer de openbare collectie en meld nieuwe publicaties
+        run: |
+          python3 - <<'PY'
+          import datetime as dt, json, urllib.request as web, xml.etree.ElementTree as ET
+          host = '75jaarverwondering.nl'
+          base = 'https://' + host + '/'
+          key = '7f9d725bcb69680fa744b4a7932ebbdd'
+          def get(url):
+              with web.urlopen(url, timeout=15) as r:
+                  return r.read()
+          status = json.loads(get('https://verwondering-atelier.geevanlierop.workers.dev/collectie/status'))
+          now = dt.datetime.fromisoformat(status['serverTime'].replace('Z','+00:00'))
+          if now.date() > dt.date(2028,1,2):
+              raise SystemExit(0)
+          recent = {p['number'] for p in status['paintings'] if dt.timedelta(0) <= now - dt.datetime.fromisoformat(p['publishedAt'].replace('Z','+00:00')) < dt.timedelta(hours=25)}
+          if not recent:
+              print('Geen nieuwe doeken')
+              raise SystemExit(0)
+          if get(base+key+'.txt').decode().strip() != key:
+              raise RuntimeError('Controleer de openbare IndexNow-sleutel')
+          urls = [base]
+          for loc in ET.fromstring(get(base+'sitemap.xml')).findall('.//{*}loc'):
+              url = loc.text
+              if not url.startswith(base) or url == base or not url.endswith('.html'):
+                  continue
+              html = get(url).decode()
+              if any('p.number==='+str(n)+')' in html or 'x.number==='+str(n)+')' in html for n in recent):
+                  urls.append(url)
+          data = json.dumps(dict(host=host,key=key,urlList=urls)).encode()
+          req = web.Request('https://api.indexnow.org/indexnow', data, {'Content-Type':'application/json; charset=utf-8'})
+          with web.urlopen(req,timeout=20) as res:
+              print(res.status, urls)
+          PY
