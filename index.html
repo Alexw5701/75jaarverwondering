@@ -102,10 +102,42 @@ async function refreshCollection(){
  if(revealDialog.open&&revealImage.hasAttribute("src")&&!v.paintings.some(p=>COLLECTION_BASE+p.image===revealImage.getAttribute("src")))revealDialog.close();
  tick();render();
  }catch{
- serverBase=null;for(const round of rounds){round.status="planned";round.image=null;round.description=null;}
- if(revealDialog.open&&revealImage.hasAttribute("src"))revealDialog.close();revealImage.hidden=true;revealImage.removeAttribute("src");revealFull.hidden=true;revealFull.removeAttribute("href");
- status.textContent="De actuele galerijstatus is tijdelijk niet beschikbaar. De geplande kalender blijft zichtbaar. Probeer het later opnieuw.";tick();render();
- }finally{clearTimeout(timeout);collectionBusy=false;}
+ status.textContent="Bijwerken lukt tijdelijk niet. De laatst geladen gegevens blijven zichtbaar. We proberen het automatisch opnieuw.";
+ tick();
+ }finally{
+   clearTimeout(timeout);
+   collectionBusy=false;
+   scheduleGallery(refreshPending ? 0 : undefined);
+   refreshPending=false;
+ }
 }
-render();tick();refreshCollection();setInterval(()=>{tick();refreshCollection()},60000);
+let galleryTimer, refreshPending=false;
+function scheduleGallery(delay){
+ clearTimeout(galleryTimer);
+ if(document.hidden)return;
+ const time=now().getTime();
+ let wait=60000;
+ for(const round of rounds){
+   for(const stamp of [round.opens_at,round.closes_at,round.reveals_at]){
+     const delta=Date.parse(stamp)-time;
+     if(delta>0)wait=Math.min(wait,delta+250);
+   }
+   const age=time-Date.parse(round.reveals_at);
+   if(age>=0 && age<120000 && round.status!=="published")wait=Math.min(wait,5000);
+ }
+ galleryTimer=setTimeout(syncGallery,delay ?? wait);
+}
+function syncGallery(){
+ clearTimeout(galleryTimer);
+ if(document.hidden)return;
+ if(collectionBusy){refreshPending=true;return;}
+ tick();
+ refreshCollection();
+}
+function resumeGallery(){scheduleGallery(100);}
+document.addEventListener("visibilitychange",resumeGallery);
+window.addEventListener("pageshow",event=>{if(event.persisted)resumeGallery();});
+window.addEventListener("focus",resumeGallery);
+window.addEventListener("online",resumeGallery);
+render();syncGallery();
 </script><script src="atelier-muziek.js" defer></script></body></html>
