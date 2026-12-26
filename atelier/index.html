@@ -6,9 +6,9 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
 <title>Het Atelier van Verwondering</title>
-<link rel="stylesheet" href="atelier.css">
+<link rel="stylesheet" href="atelier.css?v=2">
 <script defer src="https://aframe.io/releases/1.7.1/aframe.min.js"></script>
-<script defer src="atelier.js"></script>
+<script defer src="atelier.js?v=2"></script>
 </head>
 <body>
 <header><a href="https://75jaarverwondering.nl/">75 jaar verwondering</a><span>Onafhankelijk kunstinitiatief</span></header>
@@ -18,7 +18,7 @@
 <div class="entry"><button id="enter" disabled>Betreed het atelier</button><button id="vr" hidden>Start VR op Quest</button><p id="support">De 3D-ruimte wordt voorbereid…</p></div>
 </section>
 <section class="room" aria-label="Virtueel atelier">
-<div id="viewport"><div id="scene-mount"></div><div id="loading" role="status">Het atelier wordt ingericht…</div></div>
+<div id="viewport"><div id="scene-mount"><a-scene id="scene" embedded renderer="antialias:true;colorManagement:true;precision:mediump;sortObjects:true" background="color:#211d15" vr-mode-ui="enabled:false" xr-mode-ui="enabled:false" webxr="referenceSpaceType:local-floor"><a-entity id="room-root"></a-entity><a-entity id="rig" position="0 0 2.6"><a-entity id="view-camera" camera="active:true" position="0 1.6 0" look-controls="touchEnabled:true;mouseEnabled:true" wasd-controls="enabled:false" cursor="rayOrigin:mouse;fuse:false" raycaster="objects:.target;far:15"></a-entity><a-entity laser-controls="hand:left" raycaster="objects:.target;far:12;showLine:true" line="color:#e4c577;opacity:0.8"></a-entity><a-entity laser-controls="hand:right" raycaster="objects:.target;far:12;showLine:true" line="color:#e4c577;opacity:0.8"></a-entity></a-entity></a-scene></div><div id="loading" role="status">Het atelier wordt ingericht…</div></div>
 <div class="tools"><button id="home" disabled>Overzicht</button><button id="prev" disabled>Vorige zaal</button><span id="page">Zaal 1</span><button id="next" disabled>Volgende zaal</button></div>
 <p class="instruction">Sleep om rond te kijken. Kies een kijkplek of een schilderij. In VR richt je met de controller op een gouden cirkel of knop en druk je op de trekker.</p>
 </section>

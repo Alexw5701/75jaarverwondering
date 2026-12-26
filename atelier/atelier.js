@@ -166,15 +166,17 @@ async function refresh(){
 }
 function startScene(){
  if(!window.AFRAME){$('loading').textContent='3D is niet beschikbaar. Bekijk de afbeeldingen hieronder.';$('support').textContent='De 3D-bibliotheek kon niet worden geladen.';return}
- scene=el('a-scene',{embedded:'',renderer:'antialias:true;colorManagement:true;precision:mediump;sortObjects:true',background:'color:#211d15','vr-mode-ui':'enabled:false','xr-mode-ui':'enabled:false',webxr:'referenceSpaceType:local-floor'},$('scene-mount'));
- const root=el('a-entity',{},scene);buildRoom(root);gallery=el('a-entity',{},root);signage=el('a-entity',{},root);
- rig=el('a-entity',{id:'rig',position:[0,0,2.6]},scene);
- camera=el('a-entity',{camera:'active:true',position:[0,1.6,0],'look-controls':'touchEnabled:true;mouseEnabled:true','wasd-controls':'enabled:false',cursor:'rayOrigin:mouse;fuse:false',raycaster:'objects:.target;far:15'},rig);
- for(const hand of ['left','right'])el('a-entity',{'laser-controls':'hand:'+hand,raycaster:'objects:.target;far:12;showLine:true',line:'color:#e4c577;opacity:0.8'},rig);
- scene.addEventListener('loaded',()=>{
-  ready=true;$('loading').hidden=true;$('enter').disabled=false;$('support').textContent='Kijk rond met je muis of vinger.';render3D();renderList();renderControls();
-  if(navigator.xr&&window.isSecureContext)navigator.xr.isSessionSupported('immersive-vr').then(ok=>{ $('vr').hidden=!ok;if(ok)$('support').textContent='Je headset ondersteunt VR. Zet je bril op en kies Start VR.' }).catch(()=>{});
- },{once:true});
+ scene=$('scene');rig=$('rig');camera=$('view-camera');
+ const initialize=()=>{
+  if(ready)return;
+  try{
+   const root=$('room-root');buildRoom(root);gallery=el('a-entity',{},root);signage=el('a-entity',{},root);
+   ready=true;$('loading').hidden=true;$('enter').disabled=false;$('support').textContent='Kijk rond met je muis of vinger.';render3D();renderList();renderControls();
+   if(navigator.xr&&window.isSecureContext)navigator.xr.isSessionSupported('immersive-vr').then(ok=>{ $('vr').hidden=!ok;if(ok)$('support').textContent='Je headset ondersteunt VR. Zet je bril op en kies Start VR.' }).catch(()=>{});
+  }catch(e){ready=false;$('loading').textContent='De 3D-ruimte kan niet worden geopend. Bekijk de schilderijen hieronder.';$('support').textContent='3D is tijdelijk niet beschikbaar.';console.error(e)}
+ };
+ if(scene.hasLoaded)initialize();else scene.addEventListener('loaded',initialize,{once:true});
+ setTimeout(()=>{if(!ready){$('loading').textContent='De 3D-ruimte kan niet worden geopend. Bekijk de schilderijen hieronder.';$('support').textContent='3D is tijdelijk niet beschikbaar.';}},12000);
  scene.addEventListener('enter-vr',()=>{rig.object3D.rotation.y=0;home()});
  scene.addEventListener('exit-vr',()=>{rig.object3D.rotation.y=0;home()});
 }
