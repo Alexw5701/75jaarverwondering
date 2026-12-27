@@ -18,23 +18,25 @@ for(const p of [{...painting,image:'/inzending/1'},{...painting,publishedAt:'202
 }
 assert.throws(()=>validate({...fixture,paintings:[painting,painting]}));
 assert.equal(validate({...fixture,paintings:Array.from({length:75},(_,i)=>({...painting,number:i+1,image:'/collectie/beeld/'+(i+1)}))}).length,75);
-const orig=globalThis.fetch;
 let seen=[];
-globalThis.fetch=async url=>{
+const env={COLLECTION:{fetch:async request=>{
+ const url=request.url;
+ assert.equal(request.method,'GET');
+ assert.equal(request.headers.get('Authorization'),null);
  seen.push(url);
  if(url.endsWith('/collectie/status'))return Response.json(fixture);
  if(url.endsWith('/collectie/beeld/1'))return new Response('image',{headers:{'Content-Type':'image/jpeg'}});
  throw Error('Unexpected public request');
-};
+}}};
 const req=(path,origin='https://75jaarverwondering.nl')=>new Request('https://relay.example'+path,{headers:{Origin:origin}});
-try{
- const res=await relay.fetch(req('/beeld/1'));
+{
+ const res=await relay.fetch(req('/beeld/1'),env);
  assert.equal(res.status,200);
  assert.equal(res.headers.get('Access-Control-Allow-Origin'),'https://75jaarverwondering.nl');
  assert.equal(res.headers.get('Cache-Control'),'no-store');
- assert.equal((await relay.fetch(req('/beeld/2'))).status,404);
- assert.equal((await relay.fetch(req('/beeld/1','https://other.example'))).status,403);
- assert.equal((await relay.fetch(req('/inzending/1'))).status,404);
+ assert.equal((await relay.fetch(req('/beeld/2'),env)).status,404);
+ assert.equal((await relay.fetch(req('/beeld/1','https://other.example'),env)).status,403);
+ assert.equal((await relay.fetch(req('/inzending/1'),env)).status,404);
  assert.ok(seen.every(x=>x.endsWith('/collectie/status')||x.endsWith('/collectie/beeld/1')));
-}finally{globalThis.fetch=orig}
+}
 console.log('PASS: publicatievalidatie, 75 doeken, route- en originbeperking, alleen openbare beeldopvraging.');

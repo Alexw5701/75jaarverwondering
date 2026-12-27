@@ -1,8 +1,7 @@
 'use strict';
 const COLLECTION='https://verwondering-atelier.geevanlierop.workers.dev';
-// A separate read-only texture relay may be enabled after deployment approval.
-// It must serve only currently published images and must allow this site's origin.
-const TEXTURE_RELAY='';
+// Read-only service: only currently published images, production origin only.
+const TEXTURE_RELAY='https://verwondering-vr-beelden.geevanlierop.workers.dev';
 const $=id=>document.getElementById(id);
 const fmt=new Intl.DateTimeFormat('nl-NL',{dateStyle:'long',timeZone:'Europe/Amsterdam'});
 const SIZE=5;
@@ -27,7 +26,7 @@ function validated(v){
   seen.add(p.number);return {number:p.number,title:r.title,date:r.reveals_at,image:COLLECTION+p.image,publishedAt:p.publishedAt};
  }).sort((a,b)=>a.number-b.number);
 }
-function texture(w){return TEXTURE_RELAY?TEXTURE_RELAY+'/beeld/'+w.number:w.number===1&&w.publishedAt==='2026-12-26T18:56:10.617Z'?'doek-01.jpg':null}
+function texture(w){return TEXTURE_RELAY+'/beeld/'+w.number}
 function el(tag,attrs={},parent){const e=document.createElement(tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,Array.isArray(v)?v.join(' '):v);if(parent)parent.append(e);return e}
 function box(parent,p,s,c,rot=[0,0,0]){return el('a-box',{position:p,width:s[0],height:s[1],depth:s[2],rotation:rot,material:'color:'+c+';roughness:0.88;metalness:0'},parent)}
 function plane(parent,p,w,h,c,rot=[0,0,0]){return el('a-plane',{position:p,width:w,height:h,rotation:rot,material:'color:'+c+';roughness:0.9'},parent)}
@@ -158,7 +157,7 @@ async function refresh(){
   const res=await fetch(COLLECTION+'/collectie/status',{credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal:ctrl.signal});if(!res.ok)throw Error('Niet beschikbaar');
   const next=validated(await res.json()),sig=JSON.stringify(next);
   if(sig!==signature){works=next;signature=sig;page=Math.min(page,pageCount()-1);renderList();render3D();renderControls()}
-  $('status').textContent=works.length+' van 75 schilderijen onthuld. '+(works.some(w=>!texture(w))?'Nieuwe doeken zijn in de webgalerij zichtbaar; 3D-koppeling wacht op activering.':'Nieuwe publicaties worden automatisch gecontroleerd.');
+  $('status').textContent=works.length+' van 75 schilderijen onthuld. '+'Nieuwe publicaties worden automatisch gecontroleerd.';
  }catch{
   // Fail closed rather than show possibly withdrawn works.
   works=[];signature='';page=0;renderList();render3D();renderControls();$('status').textContent='De openbare collectie is tijdelijk niet bereikbaar. Probeer het straks opnieuw.';
