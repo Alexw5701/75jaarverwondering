@@ -22,3 +22,6 @@ Tests geslaagd: vóór onthulling niets publiceren, goedgekeurde publicatie op t
 2. Controleren dat legacyproeven zijn beëindigd, zonder persoonlijke inzendingen te lezen.
 3. Isolatieproef in Cloudflare met volledig fictieve opslag; meet CPU per taak en controleer ook zware publicaties, vertraging, fouten en opschoning. Gratis Workers CPU-limiet 10 ms; lokaal resultaat garandeert deze niet.
 4. Afzonderlijke expliciete toestemming voordat productie wijzigt. Bewaar versie 2932928b als terugvalmogelijkheid, controleer bindings en cron. Na uitrol 24 uur monitoren.
+
+## Tweede optimalisatie
+Zie [HEAVY-TEST.md](HEAVY-TEST.md) en `prepare-heavy-038.mjs` voor de kandidaat van 28 december 2026. De oorspronkelijke test en patch blijven reproduceerbaar en ongewijzigd in werking.
